@@ -17,7 +17,7 @@ from PIL import Image
 ANSWER_AREA_TOP_FRACTION = 0.1     # where answer rows start (% from top)
 ANSWER_AREA_BOTTOM_FRACTION = 0.35  # where answer rows end (% from top)
 ANSWER_AREA_LEFT_FRACTION = 0.0     # left edge of the crop
-ANSWER_AREA_RIGHT_FRACTION = 1.5    # right edge of the crop
+ANSWER_AREA_RIGHT_FRACTION = 1.0    # right edge of the crop (clamped to 100% width)
 
 
 def crop_question_region(
@@ -27,20 +27,10 @@ def crop_question_region(
     crop_output_dir: str,
     student_id: str,
     job_id: str,
+    coord_y: Optional[float] = None,
 ) -> Optional[str]:
     """
     Extract the image region for a specific question from an answer sheet page.
-
-    Args:
-        page_image_path: Path to the full-page rendered image.
-        question_no: 1-indexed question number.
-        total_questions: Total number of questions on the sheet.
-        crop_output_dir: Base directory to save crop images.
-        student_id: Used to namespace output files.
-        job_id: Used to namespace output directory.
-
-    Returns:
-        Path to the saved crop image, or None on failure.
     """
     try:
         img = Image.open(page_image_path)
@@ -52,13 +42,19 @@ def crop_question_region(
         area_height = area_bottom - area_top
 
         # Calculate each question row height
-        row_height = area_height / total_questions
+        row_height = area_height / max(1, total_questions)
         # Add padding around the question row
-        padding = max(5, int(row_height * 0.1))
+        padding = max(8, int(row_height * 0.2))
 
         q_idx = question_no - 1
-        row_top = int(area_top + q_idx * row_height) - padding
-        row_bottom = int(area_top + (q_idx + 1) * row_height) + padding
+        if coord_y is not None and coord_y > 0:
+            center_y = int(height * (coord_y / 1000.0))
+            half_h = max(20, int(row_height * 0.75))
+            row_top = center_y - half_h
+            row_bottom = center_y + half_h
+        else:
+            row_top = int(area_top + q_idx * row_height) - padding
+            row_bottom = int(area_top + (q_idx + 1) * row_height) + padding
 
         left = int(width * ANSWER_AREA_LEFT_FRACTION)
         right = int(width * ANSWER_AREA_RIGHT_FRACTION)

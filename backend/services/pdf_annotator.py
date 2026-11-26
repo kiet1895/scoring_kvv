@@ -28,7 +28,7 @@ def annotate_student_pdf(
         doc = fitz.open(pdf_path)
         start_page = student_idx * pages_per_student
         end_page = start_page + pages_per_student
-        
+
         new_doc = fitz.open()
         new_doc.insert_pdf(doc, from_page=start_page, to_page=min(end_page - 1, len(doc)-1))
         doc.close()
@@ -57,26 +57,46 @@ def annotate_student_pdf(
 
         # --- 2. High-Visibility Results Table ---
         questions = student_result.results
-        num_cols = 1 if len(questions) <= 25 else 2
+        total_q = len(questions)
+
+        # Determine rows per column and column count dynamically (supporting > 50 questions)
+        if total_q <= 25:
+            max_per_col = 25
+            num_cols = 1
+            row_h = 20
+        elif total_q <= 50:
+            max_per_col = 25
+            num_cols = 2
+            row_h = 19
+        elif total_q <= 75:
+            max_per_col = 25
+            num_cols = 3
+            row_h = 18
+        else:
+            max_per_col = 30
+            num_cols = min(4, (total_q + max_per_col - 1) // max_per_col)
+            row_h = 15
         
         table_start_y = 90
-        row_h = 20 # Taller rows
-        col_widths = [40, 50, 50] 
+        col_widths = [36, 42, 42] if num_cols >= 3 else [40, 50, 50]
         table_w = sum(col_widths)
+        col_spacing = 10
+        total_tables_w = num_cols * table_w + (num_cols - 1) * col_spacing
+        table_base_x = max(10, width - total_tables_w - 20)
         
         for col_idx in range(num_cols):
-            start_idx = col_idx * 25
-            end_idx = min((col_idx + 1) * 25, len(questions))
-            if start_idx >= len(questions): break
+            start_idx = col_idx * max_per_col
+            end_idx = min((col_idx + 1) * max_per_col, total_q)
+            if start_idx >= total_q: break
 
-            col_x = (width - 160) if num_cols == 1 else (width - 310 + col_idx * 155)
+            col_x = table_base_x + col_idx * (table_w + col_spacing)
             
             # Header
             h_rect = fitz.Rect(col_x, table_start_y, col_x + table_w, table_start_y + row_h)
             page.draw_rect(h_rect, color=(0, 0, 0), fill=(0, 0, 0), fill_opacity=1, width=0)
-            page.insert_text((col_x + 8, table_start_y + 14), "CAU", fontsize=10, color=(1,1,1))
-            page.insert_text((col_x + 50, table_start_y + 14), "KQ", fontsize=10, color=(1,1,1))
-            page.insert_text((col_x + 100, table_start_y + 14), "D/A", fontsize=10, color=(1,1,1))
+            page.insert_text((col_x + 6, table_start_y + int(row_h * 0.7)), "CAU", fontsize=9, color=(1,1,1))
+            page.insert_text((col_x + col_widths[0] + 8, table_start_y + int(row_h * 0.7)), "KQ", fontsize=9, color=(1,1,1))
+            page.insert_text((col_x + col_widths[0] + col_widths[1] + 8, table_start_y + int(row_h * 0.7)), "D/A", fontsize=9, color=(1,1,1))
 
             # Rows
             for i in range(start_idx, end_idx):
@@ -101,16 +121,13 @@ def annotate_student_pdf(
                 if is_flagged: res_color = (0.8, 0.5, 0)
 
                 # Question No
-                page.insert_text((col_x + 10, row_y + 14), str(q.question_no), fontsize=10, color=(0,0,0))
+                page.insert_text((col_x + 8, row_y + int(row_h * 0.7)), str(q.question_no), fontsize=9, color=(0,0,0))
                 # Result
-                page.insert_text((col_x + 50, row_y + 14), res_text, fontsize=9, color=res_color)
+                page.insert_text((col_x + col_widths[0] + 8, row_y + int(row_h * 0.7)), res_text, fontsize=8, color=res_color)
                 
                 # Correct Answer - ONLY show if NOT flagged
                 if not is_flagged:
-                    page.insert_text((col_x + 105, row_y + 14), q.correct_answer or "-", fontsize=10, color=(0,0,0))
-                else:
-                    # Leave blank for flagged questions as requested
-                    pass
+                    page.insert_text((col_x + col_widths[0] + col_widths[1] + 10, row_y + int(row_h * 0.7)), q.correct_answer or "-", fontsize=9, color=(0,0,0))
 
         # --- 3. Save ---
         out_dir = Path(output_dir) / job_id / "annotated"

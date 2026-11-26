@@ -27,4 +27,10 @@ Thumbs.db
 backend/jobs.json
 backend/subjects.json
 uploads/
+*.csv
+*.xlsx
 *.pdf
+
+# Local build artifacts
+merger_build_temp/build/
+merger_build_temp/dist/

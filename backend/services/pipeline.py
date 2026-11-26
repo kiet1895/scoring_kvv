@@ -66,7 +66,6 @@ def run_grading_pipeline(
         has_review = False
 
         # --- Step 2: Grade each student in parallel ---
-        student_results = [None] * job.total_students
         import concurrent.futures
         
         def process_student(idx_student_data):
@@ -99,6 +98,7 @@ def run_grading_pipeline(
                 score = 1.0 if (is_correct and status == "auto_graded") else 0.0
 
                 crop_path = None
+                coord_y_val = float(q_data.get("coord_y")) if q_data.get("coord_y") is not None else None
                 if status == "needs_review":
                     local_has_review = True
                     crop_path = crop_question_region(
@@ -108,6 +108,7 @@ def run_grading_pipeline(
                         crop_output_dir=upload_dir,
                         student_id=student_id,
                         job_id=job_id,
+                        coord_y=coord_y_val,
                     )
 
                 question_results.append(
@@ -120,7 +121,7 @@ def run_grading_pipeline(
                         ai_confidence=confidence,
                         reason=AmbiguityReason(reason) if reason in [r.value for r in AmbiguityReason] else AmbiguityReason.NONE,
                         crop_image_path=crop_path,
-                        coord_y=float(q_data.get("coord_y")) if q_data.get("coord_y") is not None else None,
+                        coord_y=coord_y_val,
                     )
                 )
 

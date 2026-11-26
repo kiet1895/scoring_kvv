@@ -1,6 +1,6 @@
 """
 Gemini AI grading service for scoring_k.
-Sends rendered answer-sheet images to Gemini 1.5 Pro Vision
+Sends rendered answer-sheet images to Gemini Vision models (gemini-2.5-flash, etc.)
 and returns structured JSON grading results.
 """
 from __future__ import annotations

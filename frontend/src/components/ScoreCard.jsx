@@ -89,7 +89,7 @@ export default function ScoreCard({ student, jobId, onOverride }) {
   };
 
   const nameImageUrl = student.name_crop_image_path 
-    ? `http://localhost:8001/${student.name_crop_image_path.replace(/\\\\/g, '/')}`
+    ? `http://localhost:8001/${student.name_crop_image_path.replace(/\\/g, '/')}`
     : null;
 
   const pct = student.max_score > 0 ? (student.total_score / student.max_score) * 100 : 0;
